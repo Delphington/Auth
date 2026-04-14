@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn compile *)",
+      "Bash(echo \"EXIT:$?\")",
+      "Bash(docker compose *)",
+      "Bash(curl -s -X POST http://localhost:9000/oauth2/token -u client-app:client-app-secret -d 'grant_type=client_credentials&scope=service-a.read')",
+      "Bash(python3 -m json.tool)"
+    ]
+  }
+}

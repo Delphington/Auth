@@ -1,0 +1,23 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: service-b
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # service-b проверяет токены через OIDC Discovery identity-service
+          issuer-uri: http://identity-service:9000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  level:
+    dev.delphington: INFO
+    org.springframework.security.oauth2: DEBUG

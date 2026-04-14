@@ -1,0 +1,39 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: service-a
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://identity-service:9000
+
+# ─────────────────────────────────────────────────────
+# Token Exchange: service-a аутентифицируется как клиент
+# для получения нового токена через jwt-bearer grant
+# ─────────────────────────────────────────────────────
+token-exchange:
+  client-id: service-a
+  client-secret: service-a-secret
+  scope: service-b.read
+
+# Эндпоинт identity-service для обмена токена
+identity-service:
+  token-uri: http://identity-service:9000/oauth2/token
+
+# Базовый URL service-b
+service-b:
+  url: http://service-b:8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  level:
+    dev.delphington: INFO
+    org.springframework.security.oauth2: DEBUG

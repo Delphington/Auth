@@ -1,0 +1,35 @@
+server:
+  port: 9000
+
+spring:
+  application:
+    name: identity-service
+
+# ─────────────────────────────────────────────────────
+# Клиенты Authorization Server
+# client-app  — получает первичный токен (client_credentials)
+# service-a   — делает Token Exchange (jwt-bearer)
+# ─────────────────────────────────────────────────────
+clients:
+  client-app:
+    id: client-app
+    secret: client-app-secret
+    scope: service-a.read
+  service-a:
+    id: service-a
+    secret: service-a-secret
+    scope: service-b.read
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    dev.delphington: INFO
+    org.springframework.security.oauth2: DEBUG

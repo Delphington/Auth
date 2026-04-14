@@ -1,0 +1,229 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1776200860563,
+  "projectRoot": "C:\\Delphington\\Auth",
+  "techStack": {
+    "languages": [
+      {
+        "name": "Java",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "pom.xml"
+        ]
+      }
+    ],
+    "frameworks": [],
+    "packageManager": "maven",
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": null,
+    "testCommand": null,
+    "lintCommand": null,
+    "devCommand": null,
+    "scripts": {}
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "src"
+    ],
+    "gitBranches": null
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "src": {
+      "path": "src",
+      "purpose": "Source code",
+      "fileCount": 0,
+      "lastAccessed": 1776200860467,
+      "keyFiles": []
+    },
+    "src\\test": {
+      "path": "src\\test",
+      "purpose": "Test files",
+      "fileCount": 0,
+      "lastAccessed": 1776200860470,
+      "keyFiles": []
+    }
+  },
+  "hotPaths": [
+    {
+      "path": "service-a\\src\\main\\java\\dev\\delphington\\servicea\\controller\\ServiceAController.java",
+      "accessCount": 7,
+      "lastAccessed": 1776203656518,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\config\\AuthorizationServerConfig.java",
+      "accessCount": 7,
+      "lastAccessed": 1776203694482,
+      "type": "file"
+    },
+    {
+      "path": "service-b\\src\\main\\java\\dev\\delphington\\serviceb\\controller\\ServiceBController.java",
+      "accessCount": 4,
+      "lastAccessed": 1776202479200,
+      "type": "file"
+    },
+    {
+      "path": "TOKEN_EXCHANGE_ALGORITHM.md",
+      "accessCount": 4,
+      "lastAccessed": 1776204102898,
+      "type": "file"
+    },
+    {
+      "path": "pom.xml",
+      "accessCount": 3,
+      "lastAccessed": 1776201513507,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\grant\\JwtBearerGrantAuthenticationProvider.java",
+      "accessCount": 3,
+      "lastAccessed": 1776201997402,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\Dockerfile",
+      "accessCount": 2,
+      "lastAccessed": 1776202621018,
+      "type": "file"
+    },
+    {
+      "path": "service-a\\Dockerfile",
+      "accessCount": 2,
+      "lastAccessed": 1776202626703,
+      "type": "file"
+    },
+    {
+      "path": "service-b\\Dockerfile",
+      "accessCount": 2,
+      "lastAccessed": 1776202632384,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\src\\main\\resources\\application.yml",
+      "accessCount": 2,
+      "lastAccessed": 1776203588431,
+      "type": "file"
+    },
+    {
+      "path": "service-a\\src\\main\\resources\\application.yml",
+      "accessCount": 2,
+      "lastAccessed": 1776203594238,
+      "type": "file"
+    },
+    {
+      "path": "HOW_TO_RUN.md",
+      "accessCount": 2,
+      "lastAccessed": 1776204627704,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\dev\\delphington\\Main.java",
+      "accessCount": 1,
+      "lastAccessed": 1776200874303,
+      "type": "file"
+    },
+    {
+      "path": "promt.txt",
+      "accessCount": 1,
+      "lastAccessed": 1776200874764,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\resources\\promt.txt",
+      "accessCount": 1,
+      "lastAccessed": 1776201009395,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\pom.xml",
+      "accessCount": 1,
+      "lastAccessed": 1776201514478,
+      "type": "file"
+    },
+    {
+      "path": "service-a\\pom.xml",
+      "accessCount": 1,
+      "lastAccessed": 1776201516270,
+      "type": "file"
+    },
+    {
+      "path": "service-b\\pom.xml",
+      "accessCount": 1,
+      "lastAccessed": 1776201519391,
+      "type": "file"
+    },
+    {
+      "path": "docker-compose.yml",
+      "accessCount": 1,
+      "lastAccessed": 1776201521216,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\IdentityApplication.java",
+      "accessCount": 1,
+      "lastAccessed": 1776201529970,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\grant\\JwtBearerGrantAuthenticationToken.java",
+      "accessCount": 1,
+      "lastAccessed": 1776201532609,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\grant\\JwtBearerGrantAuthenticationConverter.java",
+      "accessCount": 1,
+      "lastAccessed": 1776201540672,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\config\\SecurityConfig.java",
+      "accessCount": 1,
+      "lastAccessed": 1776201591259,
+      "type": "file"
+    },
+    {
+      "path": "service-a\\src\\main\\java\\dev\\delphington\\servicea\\ServiceAApplication.java",
+      "accessCount": 1,
+      "lastAccessed": 1776201605434,
+      "type": "file"
+    },
+    {
+      "path": "service-a\\src\\main\\java\\dev\\delphington\\servicea\\config\\SecurityConfig.java",
+      "accessCount": 1,
+      "lastAccessed": 1776201607877,
+      "type": "file"
+    },
+    {
+      "path": "service-b\\src\\main\\java\\dev\\delphington\\serviceb\\ServiceBApplication.java",
+      "accessCount": 1,
+      "lastAccessed": 1776201640632,
+      "type": "file"
+    },
+    {
+      "path": "service-b\\src\\main\\java\\dev\\delphington\\serviceb\\config\\SecurityConfig.java",
+      "accessCount": 1,
+      "lastAccessed": 1776201643391,
+      "type": "file"
+    },
+    {
+      "path": "service-b\\src\\main\\resources\\application.yml",
+      "accessCount": 1,
+      "lastAccessed": 1776201653430,
+      "type": "file"
+    }
+  ],
+  "userDirectives": []
+}

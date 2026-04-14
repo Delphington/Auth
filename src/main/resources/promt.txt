@@ -1,0 +1,8 @@
+Я хочу понять логику как работает OAuth 2 Token Exchange with Spring Security
+
+Как раз та штука где используется authorization-grant-type: urn:ietf:params:oauth:grant-type:jwt-bearer
+
+Поэтому создавай два микросервиса на Spring Boot, и отдельный сервис identity, все поднимай в docker(все делай в этой папке, просто в разных модулях)
+
+Наглядно покажи как именно будет работать OAuth 2 Token Exchange,
+все действия логгируй, чтобы было понятно что и где находится в токенах: там client_id, secret_id И тд
