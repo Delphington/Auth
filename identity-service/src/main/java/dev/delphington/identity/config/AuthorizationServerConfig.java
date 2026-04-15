@@ -6,6 +6,7 @@ import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import dev.delphington.identity.grant.JwtBearerGrantAuthenticationConverter;
+import dev.delphington.identity.grant.JwtBearerGrantAuthenticationToken;
 import dev.delphington.identity.grant.JwtBearerGrantAuthenticationProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -192,13 +193,24 @@ public class AuthorizationServerConfig {
                 context.getClaims().claim("client_id", clientId);
                 context.getClaims().claim("grant_type", grantType);
 
+                // Прокидываем caller_context в JWT claim, если он был передан при Token Exchange
+                // Читаем напрямую из authorizationGrant (JwtGenerator не копирует custom put() атрибуты)
+                String callerContext = null;
+                if (context.getAuthorizationGrant() instanceof JwtBearerGrantAuthenticationToken jwtBearerToken) {
+                    callerContext = jwtBearerToken.getCallerContext();
+                }
+                if (callerContext != null && !callerContext.isBlank()) {
+                    context.getClaims().claim("caller_context", callerContext);
+                }
+
                 log.info("╔══════════════════════════════════════════════════════════════");
                 log.info("║ IDENTITY-SERVICE  ▶  SIGNING JWT");
                 log.info("╠══════════════════════════════════════════════════════════════");
-                log.info("║  client_id   : {}", clientId);
-                log.info("║  grant_type  : {}", grantType);
-                log.info("║  scopes      : {}", context.getAuthorizedScopes());
-                log.info("║  issuer      : http://identity-service:9000");
+                log.info("║  client_id      : {}", clientId);
+                log.info("║  grant_type     : {}", grantType);
+                log.info("║  scopes         : {}", context.getAuthorizedScopes());
+                log.info("║  caller_context : {}", callerContext != null ? callerContext : "(none)");
+                log.info("║  issuer         : http://identity-service:9000");
                 log.info("╚══════════════════════════════════════════════════════════════");
             }
         };

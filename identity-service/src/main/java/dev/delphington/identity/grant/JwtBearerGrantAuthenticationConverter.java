@@ -18,12 +18,10 @@ import java.util.Set;
  * Конвертер: разбирает HTTP-запрос к /oauth2/token и создаёт JwtBearerGrantAuthenticationToken.
  *
  * Ожидаемые параметры запроса:
- *   grant_type = urn:ietf:params:oauth:grant-type:jwt-bearer
- *   assertion  = <JWT токен для обмена>
- *   scope      = <запрошенные scopes>
- *
- * Аутентификация клиента (client_id + client_secret) обрабатывается отдельно Spring-ом
- * через Basic Auth заголовок и уже лежит в SecurityContext.
+ *   grant_type     = urn:ietf:params:oauth:grant-type:jwt-bearer
+ *   assertion      = <JWT токен для обмена>
+ *   scope          = <запрошенные scopes>
+ *   caller_context = <опционально: контекст вызывающей стороны — попадёт в JWT claim>
  */
 @Slf4j
 public class JwtBearerGrantAuthenticationConverter implements AuthenticationConverter {
@@ -32,10 +30,9 @@ public class JwtBearerGrantAuthenticationConverter implements AuthenticationConv
     public Authentication convert(HttpServletRequest request) {
         String grantType = request.getParameter(OAuth2ParameterNames.GRANT_TYPE);
         if (!JwtBearerGrantAuthenticationToken.JWT_BEARER_GRANT_TYPE.equals(grantType)) {
-            return null; // не наш grant type — пусть обрабатывает другой converter
+            return null;
         }
 
-        // Клиент уже аутентифицирован через Basic Auth (client_id:client_secret)
         Authentication clientPrincipal = SecurityContextHolder.getContext().getAuthentication();
 
         String assertion = request.getParameter("assertion");
@@ -50,9 +47,12 @@ public class JwtBearerGrantAuthenticationConverter implements AuthenticationConv
             scopes = new HashSet<>(Arrays.asList(scopeParam.split(" ")));
         }
 
-        log.info("[identity-service] JWT Bearer grant request received | client={} | scopes={}",
-                clientPrincipal != null ? clientPrincipal.getName() : "unknown", scopes);
+        // Читаем опциональный caller_context — произвольный контекст от service-a
+        String callerContext = request.getParameter(JwtBearerGrantAuthenticationToken.CALLER_CONTEXT_PARAM);
 
-        return new JwtBearerGrantAuthenticationToken(assertion, clientPrincipal, scopes);
+        log.info("[identity-service] JWT Bearer grant request | client={} | scopes={} | caller_context={}",
+                clientPrincipal != null ? clientPrincipal.getName() : "unknown", scopes, callerContext);
+
+        return new JwtBearerGrantAuthenticationToken(assertion, clientPrincipal, scopes, callerContext);
     }
 }

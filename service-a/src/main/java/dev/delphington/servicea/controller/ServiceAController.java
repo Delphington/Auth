@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 /**
@@ -111,14 +112,17 @@ public class ServiceAController {
     // ─────────────────────────────────────────────────────────────────────────
     @SuppressWarnings("unchecked")
     private String performTokenExchange(String assertion) {
+        String callerContext = "someTest=" + LocalDateTime.now();
+
         log.info("╔══════════════════════════════════════════════════════════════");
         log.info("║ SERVICE-A  ▶  ЗАПРОС НА TOKEN EXCHANGE");
         log.info("╠══════════════════════════════════════════════════════════════");
-        log.info("║  URL         : {}", tokenUri);
-        log.info("║  grant_type  : {}", JWT_BEARER_GRANT);
-        log.info("║  assertion   : {}...", assertion.substring(0, Math.min(60, assertion.length())));
-        log.info("║  scope       : {}", exchangeScope);
-        log.info("║  client auth : {} / *** (Basic Auth)", exchangeClientId);
+        log.info("║  URL            : {}", tokenUri);
+        log.info("║  grant_type     : {}", JWT_BEARER_GRANT);
+        log.info("║  assertion      : {}...", assertion.substring(0, Math.min(60, assertion.length())));
+        log.info("║  scope          : {}", exchangeScope);
+        log.info("║  caller_context : {}", callerContext);
+        log.info("║  client auth    : {} / *** (Basic Auth)", exchangeClientId);
         log.info("╚══════════════════════════════════════════════════════════════");
 
         HttpHeaders headers = new HttpHeaders();
@@ -129,6 +133,7 @@ public class ServiceAController {
         body.add("grant_type", JWT_BEARER_GRANT);
         body.add("assertion", assertion);
         body.add("scope", exchangeScope);
+        body.add("caller_context", callerContext);
 
         HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(body, headers);
         Map<String, Object> tokenResponse = restTemplate.postForObject(tokenUri, request, Map.class);

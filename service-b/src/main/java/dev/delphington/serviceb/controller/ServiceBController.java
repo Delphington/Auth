@@ -41,23 +41,25 @@ public class ServiceBController {
         log.info("║  jti         : {}", jwt.getId());
         log.info("║  iat         : {}", jwt.getIssuedAt());
         log.info("║  exp         : {}", jwt.getExpiresAt());
-        log.info("║  client_id   : {} ← service-a выполнил обмен", jwt.getClaimAsString("client_id"));
-        log.info("║  grant_type  : {} ← это и есть Token Exchange", jwt.getClaimAsString("grant_type"));
-        log.info("║  scope       : {} ← доступ только к service-b", jwt.getClaimAsString("scope"));
-        log.info("║  token(60)   : {}...", jwt.getTokenValue().substring(0, Math.min(60, jwt.getTokenValue().length())));
+        log.info("║  client_id      : {} ← service-a выполнил обмен", jwt.getClaimAsString("client_id"));
+        log.info("║  grant_type     : {} ← это и есть Token Exchange", jwt.getClaimAsString("grant_type"));
+        log.info("║  scope          : {} ← доступ только к service-b", jwt.getClaimAsString("scope"));
+        log.info("║  caller_context : {} ← КТО сделал запрос через service-a", jwt.getClaimAsString("caller_context"));
+        log.info("║  token(60)      : {}...", jwt.getTokenValue().substring(0, Math.min(60, jwt.getTokenValue().length())));
         log.info("╚══════════════════════════════════════════════════════════════");
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("service", "service-b");
         response.put("message", "Секретные данные из Service-B! Token Exchange сработал.");
-        response.put("received_token_info", Map.of(
-                "sub", str(jwt.getSubject()),
-                "client_id", str(jwt.getClaimAsString("client_id")),
-                "grant_type", str(jwt.getClaimAsString("grant_type")),
-                "scope", str(jwt.getClaimAsString("scope")),
-                "iss", str(jwt.getIssuer()),
-                "exp", str(jwt.getExpiresAt())
-        ));
+        Map<String, Object> tokenInfo = new LinkedHashMap<>();
+        tokenInfo.put("sub", str(jwt.getSubject()));
+        tokenInfo.put("client_id", str(jwt.getClaimAsString("client_id")));
+        tokenInfo.put("grant_type", str(jwt.getClaimAsString("grant_type")));
+        tokenInfo.put("scope", str(jwt.getClaimAsString("scope")));
+        tokenInfo.put("caller_context", str(jwt.getClaimAsString("caller_context")));
+        tokenInfo.put("iss", str(jwt.getIssuer()));
+        tokenInfo.put("exp", str(jwt.getExpiresAt()));
+        response.put("received_token_info", tokenInfo);
 
         return ResponseEntity.ok(response);
     }

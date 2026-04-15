@@ -94,15 +94,24 @@ public class JwtBearerGrantAuthenticationProvider implements AuthenticationProvi
                 : requestedScopes.stream().filter(allowedScopes::contains).collect(Collectors.toSet());
 
         // 5. Генерируем новый токен
-        DefaultOAuth2TokenContext tokenContext = DefaultOAuth2TokenContext.builder()
+        String callerContext = jwtBearerAuth.getCallerContext();
+
+        log.info("║  caller_context    : {}", callerContext != null ? callerContext : "(not provided)");
+
+        DefaultOAuth2TokenContext.Builder tokenContextBuilder = DefaultOAuth2TokenContext.builder()
                 .registeredClient(registeredClient)
                 .principal(clientPrincipal)
                 .authorizationServerContext(AuthorizationServerContextHolder.getContext())
                 .authorizedScopes(authorizedScopes)
                 .tokenType(OAuth2TokenType.ACCESS_TOKEN)
                 .authorizationGrantType(grantType)
-                .authorizationGrant(jwtBearerAuth)
-                .build();
+                .authorizationGrant(jwtBearerAuth);
+
+        if (callerContext != null && !callerContext.isBlank()) {
+            tokenContextBuilder.put("callerContext", callerContext);
+        }
+
+        DefaultOAuth2TokenContext tokenContext = tokenContextBuilder.build();
 
         OAuth2Token generatedToken = tokenGenerator.generate(tokenContext);
         if (generatedToken == null) {

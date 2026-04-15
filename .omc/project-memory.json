@@ -57,27 +57,39 @@
   },
   "hotPaths": [
     {
-      "path": "service-a\\src\\main\\java\\dev\\delphington\\servicea\\controller\\ServiceAController.java",
-      "accessCount": 7,
-      "lastAccessed": 1776203656518,
-      "type": "file"
-    },
-    {
       "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\config\\AuthorizationServerConfig.java",
-      "accessCount": 7,
-      "lastAccessed": 1776203694482,
+      "accessCount": 14,
+      "lastAccessed": 1776229252724,
       "type": "file"
     },
     {
-      "path": "service-b\\src\\main\\java\\dev\\delphington\\serviceb\\controller\\ServiceBController.java",
-      "accessCount": 4,
-      "lastAccessed": 1776202479200,
+      "path": "service-a\\src\\main\\java\\dev\\delphington\\servicea\\controller\\ServiceAController.java",
+      "accessCount": 13,
+      "lastAccessed": 1776229061413,
       "type": "file"
     },
     {
       "path": "TOKEN_EXCHANGE_ALGORITHM.md",
+      "accessCount": 10,
+      "lastAccessed": 1776229604674,
+      "type": "file"
+    },
+    {
+      "path": "service-b\\src\\main\\java\\dev\\delphington\\serviceb\\controller\\ServiceBController.java",
+      "accessCount": 8,
+      "lastAccessed": 1776229027126,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\grant\\JwtBearerGrantAuthenticationProvider.java",
+      "accessCount": 5,
+      "lastAccessed": 1776228965207,
+      "type": "file"
+    },
+    {
+      "path": "HOW_TO_RUN.md",
       "accessCount": 4,
-      "lastAccessed": 1776204102898,
+      "lastAccessed": 1776229872712,
       "type": "file"
     },
     {
@@ -87,9 +99,15 @@
       "type": "file"
     },
     {
-      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\grant\\JwtBearerGrantAuthenticationProvider.java",
+      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\grant\\JwtBearerGrantAuthenticationToken.java",
       "accessCount": 3,
-      "lastAccessed": 1776201997402,
+      "lastAccessed": 1776228759531,
+      "type": "file"
+    },
+    {
+      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\grant\\JwtBearerGrantAuthenticationConverter.java",
+      "accessCount": 3,
+      "lastAccessed": 1776228767712,
       "type": "file"
     },
     {
@@ -120,12 +138,6 @@
       "path": "service-a\\src\\main\\resources\\application.yml",
       "accessCount": 2,
       "lastAccessed": 1776203594238,
-      "type": "file"
-    },
-    {
-      "path": "HOW_TO_RUN.md",
-      "accessCount": 2,
-      "lastAccessed": 1776204627704,
       "type": "file"
     },
     {
@@ -174,18 +186,6 @@
       "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\IdentityApplication.java",
       "accessCount": 1,
       "lastAccessed": 1776201529970,
-      "type": "file"
-    },
-    {
-      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\grant\\JwtBearerGrantAuthenticationToken.java",
-      "accessCount": 1,
-      "lastAccessed": 1776201532609,
-      "type": "file"
-    },
-    {
-      "path": "identity-service\\src\\main\\java\\dev\\delphington\\identity\\grant\\JwtBearerGrantAuthenticationConverter.java",
-      "accessCount": 1,
-      "lastAccessed": 1776201540672,
       "type": "file"
     },
     {

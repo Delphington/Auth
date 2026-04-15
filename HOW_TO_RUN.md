@@ -72,7 +72,6 @@ curl -s -X POST http://localhost:9000/oauth2/token \
 
 **Сохрани токен в переменную** (для удобства):
 ```bash
-# Linux / macOS / Git Bash
 TOKEN1=$(curl -s -X POST http://localhost:9000/oauth2/token \
   -u "client-app:client-app-secret" \
   -d "grant_type=client_credentials&scope=service-a.read" \
@@ -83,9 +82,6 @@ echo $TOKEN1
 
 **Декодировать token1 вручную** (смотрим что внутри):
 ```bash
-# JWT состоит из трёх частей: header.payload.signature
-# Берём payload (вторую часть) и декодируем base64
-
 echo $TOKEN1 | cut -d. -f2 | base64 -d 2>/dev/null | python3 -m json.tool
 ```
 
@@ -104,6 +100,9 @@ echo $TOKEN1 | cut -d. -f2 | base64 -d 2>/dev/null | python3 -m json.tool
 }
 ```
 
+> Обрати внимание: в token1 **нет** `caller_context` — он появляется только в token2,
+> который выдаётся при Token Exchange.
+
 ---
 
 ## 4. Вызвать service-a — запускает полный Token Exchange
@@ -113,18 +112,13 @@ curl -s http://localhost:8080/api/hello \
   -H "Authorization: Bearer $TOKEN1"
 ```
 
-Или явно вставить токен:
-```bash
-curl -s http://localhost:8080/api/hello \
-  -H "Authorization: Bearer eyJraWQiOi..."
-```
-
 **Что происходит за кулисами:**
 1. service-a принимает token1
-2. service-a идёт в identity-service и делает Token Exchange (ШАГ ниже)
-3. service-a получает token2
-4. service-a вызывает service-b с token2
-5. service-a возвращает объединённый ответ
+2. service-a генерирует `caller_context = "someTest=" + LocalDateTime.now()`
+3. service-a идёт в identity-service и делает Token Exchange, передавая `caller_context`
+4. identity-service вписывает `caller_context` как claim в token2
+5. service-a вызывает service-b с token2
+6. service-b читает `caller_context` из JWT и возвращает его в ответе
 
 **Ответ:**
 ```json
@@ -146,19 +140,24 @@ curl -s http://localhost:8080/api/hello \
             "client_id": "service-a",
             "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
             "scope": "[service-b.read]",
+            "caller_context": "someTest=2026-04-15T05:01:49.062088934",
             "iss": "http://identity-service:9000",
-            "exp": "2026-..."
+            "exp": "2026-04-15T06:01:49Z"
         }
     }
 }
 ```
 
+> `caller_context` виден в `service_b_response.received_token_info` — это то что
+> service-a передал при обмене, и что теперь зашито в JWT token2 как claim.
+
 ---
 
 ## 5. Выполнить Token Exchange вручную (то что делает service-a внутри)
 
+### Без caller_context
+
 ```bash
-# Нужен token1 из шага 3
 curl -s -X POST http://localhost:9000/oauth2/token \
   -u "service-a:service-a-secret" \
   -H "Content-Type: application/x-www-form-urlencoded" \
@@ -167,15 +166,20 @@ curl -s -X POST http://localhost:9000/oauth2/token \
   -d "scope=service-b.read"
 ```
 
-**Ответ:**
-```json
-{
-  "access_token": "eyJraWQiOi... (token2)",
-  "scope": "service-b.read",
-  "token_type": "Bearer",
-  "expires_in": 3599
-}
+### С caller_context (передаём произвольный контекст)
+
+```bash
+curl -s -X POST http://localhost:9000/oauth2/token \
+  -u "service-a:service-a-secret" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer" \
+  -d "assertion=$TOKEN1" \
+  -d "scope=service-b.read" \
+  -d "caller_context=manager_id%3D42"
 ```
+
+`caller_context=manager_id%3D42` — это URL-encoded строка `manager_id=42`.
+В реальной системе сюда идёт идентификатор пользователя/менеджера/корреляции.
 
 **Сохрани token2:**
 ```bash
@@ -185,6 +189,7 @@ TOKEN2=$(curl -s -X POST http://localhost:9000/oauth2/token \
   -d "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer" \
   -d "assertion=$TOKEN1" \
   -d "scope=service-b.read" \
+  -d "caller_context=manager_id%3D42" \
   | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
 ```
 
@@ -196,10 +201,11 @@ echo $TOKEN2 | cut -d. -f2 | base64 -d 2>/dev/null | python3 -m json.tool
 Увидишь — **принципиальные отличия от token1**:
 ```json
 {
-    "sub": "service-a",                                          ← НЕ client-app
-    "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", ← НЕ client_credentials
-    "scope": ["service-b.read"],                                 ← НЕ service-a.read
-    "client_id": "service-a",                                    ← НЕ client-app
+    "sub": "service-a",                                           ← НЕ client-app
+    "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",  ← НЕ client_credentials
+    "scope": ["service-b.read"],                                  ← НЕ service-a.read
+    "client_id": "service-a",                                     ← НЕ client-app
+    "caller_context": "manager_id=42",                            ← НОВЫЙ claim
     "iss": "http://identity-service:9000"
 }
 ```
@@ -223,10 +229,15 @@ curl -s http://localhost:8081/api/data \
         "client_id": "service-a",
         "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
         "scope": "[service-b.read]",
-        "iss": "http://identity-service:9000"
+        "caller_context": "manager_id=42",
+        "iss": "http://identity-service:9000",
+        "exp": "2026-04-15T06:01:49Z"
     }
 }
 ```
+
+Service-b видит `caller_context` прямо из JWT claim — это и есть суть Token Exchange:
+service-b знает **кто именно** инициировал запрос, даже если физически его отправил service-a.
 
 ---
 
@@ -284,6 +295,25 @@ docker compose logs -f service-a
 docker compose logs -f service-b
 ```
 
+В логах identity-service при Token Exchange увидишь:
+```
+║ IDENTITY-SERVICE  ▶  SIGNING JWT
+║  client_id      : service-a
+║  grant_type     : urn:ietf:params:oauth:grant-type:jwt-bearer
+║  scopes         : [service-b.read]
+║  caller_context : someTest=2026-04-15T05:01:49.062088934
+║  issuer         : http://identity-service:9000
+```
+
+В логах service-b:
+```
+║ SERVICE-B  ▶  ПОЛУЧЕН ОБМЕНЯННЫЙ ТОКЕН (от service-a)
+║  client_id      : service-a ← service-a выполнил обмен
+║  grant_type     : urn:ietf:params:oauth:grant-type:jwt-bearer ← Token Exchange
+║  scope          : [service-b.read] ← доступ только к service-b
+║  caller_context : someTest=2026-04-15T05:01:49.062088934 ← КТО сделал запрос
+```
+
 ---
 
 ## 11. Остановить всё
@@ -315,15 +345,16 @@ echo "token1 payload:"
 echo $TOKEN1 | cut -d. -f2 | base64 -d 2>/dev/null | python3 -m json.tool
 echo ""
 
-echo "=== 2. Делаем Token Exchange вручную — получаем token2 ==="
+echo "=== 2. Делаем Token Exchange вручную с caller_context — получаем token2 ==="
 TOKEN2=$(curl -s -X POST http://localhost:9000/oauth2/token \
   -u "service-a:service-a-secret" \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer" \
   -d "assertion=$TOKEN1" \
   -d "scope=service-b.read" \
+  -d "caller_context=manager_id%3D42" \
   | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
-echo "token2 payload:"
+echo "token2 payload (обрати внимание на caller_context):"
 echo $TOKEN2 | cut -d. -f2 | base64 -d 2>/dev/null | python3 -m json.tool
 echo ""
 
@@ -332,7 +363,7 @@ curl -s http://localhost:8081/api/data \
   -H "Authorization: Bearer $TOKEN2" | python3 -m json.tool
 echo ""
 
-echo "=== 4. Полный flow через service-a (делает exchange сам) ==="
+echo "=== 4. Полный flow через service-a (делает exchange + caller_context сам) ==="
 curl -s http://localhost:8080/api/hello \
   -H "Authorization: Bearer $TOKEN1" | python3 -m json.tool
 ```
@@ -341,7 +372,18 @@ curl -s http://localhost:8080/api/hello \
 
 ## Учётные данные
 
-| Клиент     | client_id    | client_secret      | grant type           | scope          |
-|------------|------------- |--------------------|----------------------|----------------|
-| client-app | `client-app` | `client-app-secret`| `client_credentials` | `service-a.read` |
-| service-a  | `service-a`  | `service-a-secret` | `jwt-bearer`         | `service-b.read` |
+| Клиент     | client_id    | client_secret       | grant type           | scope            |
+|------------|--------------|---------------------|----------------------|------------------|
+| client-app | `client-app` | `client-app-secret` | `client_credentials` | `service-a.read` |
+| service-a  | `service-a`  | `service-a-secret`  | `jwt-bearer`         | `service-b.read` |
+
+---
+
+## Параметры Token Exchange
+
+| Параметр         | Обязательный | Описание                                                                  |
+|------------------|:------------:|---------------------------------------------------------------------------|
+| `grant_type`     | да           | `urn:ietf:params:oauth:grant-type:jwt-bearer`                             |
+| `assertion`      | да           | Входящий JWT (token1), который обменивается на новый                      |
+| `scope`          | нет          | Запрошенные области доступа для нового токена                             |
+| `caller_context` | нет          | Произвольная строка — кто инициировал запрос (manager_id, user, corr_id)  |

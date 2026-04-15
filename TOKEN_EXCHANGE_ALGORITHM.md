@@ -11,10 +11,11 @@
 5. [Шаг 2 — Верификация токена в service-a](#5-шаг-2--верификация-токена-в-service-a)
 6. [Шаг 3 — Token Exchange (jwt-bearer grant)](#6-шаг-3--token-exchange-jwt-bearer-grant)
 7. [Шаг 4 — Вызов service-b с обменянным токеном](#7-шаг-4--вызов-service-b-с-обменянным-токеном)
-8. [Сравнение токенов](#8-сравнение-токенов)
-9. [Что происходит при ошибках](#9-что-происходит-при-ошибках)
-10. [Почему это безопасно](#10-почему-это-безопасно)
-11. [Полная схема компонентов Spring](#11-полная-схема-компонентов-spring)
+8. [caller_context — прокидывание контекста вызывающей стороны](#8-caller_context--прокидывание-контекста-вызывающей-стороны)
+9. [Сравнение токенов](#9-сравнение-токенов)
+10. [Что происходит при ошибках](#10-что-происходит-при-ошибках)
+11. [Почему это безопасно](#11-почему-это-безопасно)
+12. [Полная схема компонентов Spring](#12-полная-схема-компонентов-spring)
 
 ---
 
@@ -42,7 +43,7 @@ aqNEFf0pSPYtrwrJduKm...                         ← SIGNATURE (RSA)
 - `kid` — Key ID: какой именно ключ из JWK Set использован для подписи.
   Нужен чтобы при верификации взять правильный публичный ключ.
 
-### Payload (полезная нагрузка — claims)
+### Payload — token1 (client_credentials)
 ```json
 {
   "sub":        "client-app",
@@ -58,18 +59,36 @@ aqNEFf0pSPYtrwrJduKm...                         ← SIGNATURE (RSA)
 }
 ```
 
-| Claim        | Расшифровка       | Значение                                           |
-|--------------|-------------------|----------------------------------------------------|
-| `sub`        | Subject           | Кто является владельцем токена                     |
-| `iss`        | Issuer            | Кто выдал токен (authorization server)             |
-| `aud`        | Audience          | Для кого предназначен токен                        |
-| `iat`        | Issued At         | Unix timestamp — когда выдан                       |
-| `nbf`        | Not Before        | Unix timestamp — с какого момента действует        |
-| `exp`        | Expiration        | Unix timestamp — когда истекает                    |
-| `jti`        | JWT ID            | Уникальный ID токена (защита от replay-атак)       |
-| `scope`      | Scope             | Области доступа, которые разрешены этим токеном    |
-| `client_id`  | *(кастомный)*     | Какой клиент запросил токен                        |
-| `grant_type` | *(кастомный)*     | Каким grant type получен токен                     |
+### Payload — token2 (jwt-bearer exchange) — с caller_context
+```json
+{
+  "sub":            "service-a",
+  "iss":            "http://identity-service:9000",
+  "aud":            ["service-a"],
+  "iat":            1776203053,
+  "nbf":            1776203053,
+  "exp":            1776206653,
+  "jti":            "57f3888e-9a9e-42eb-a68e-8296bb347995",
+  "scope":          ["service-b.read"],
+  "client_id":      "service-a",
+  "grant_type":     "urn:ietf:params:oauth:grant-type:jwt-bearer",
+  "caller_context": "someTest=2026-04-15T05:01:49.062088934"
+}
+```
+
+| Claim            | Расшифровка       | Значение                                                    |
+|------------------|-------------------|-------------------------------------------------------------|
+| `sub`            | Subject           | Кто является владельцем токена                              |
+| `iss`            | Issuer            | Кто выдал токен (authorization server)                      |
+| `aud`            | Audience          | Для кого предназначен токен                                 |
+| `iat`            | Issued At         | Unix timestamp — когда выдан                                |
+| `nbf`            | Not Before        | Unix timestamp — с какого момента действует                 |
+| `exp`            | Expiration        | Unix timestamp — когда истекает                             |
+| `jti`            | JWT ID            | Уникальный ID токена (защита от replay-атак)                |
+| `scope`          | Scope             | Области доступа, которые разрешены этим токеном             |
+| `client_id`      | *(кастомный)*     | Какой клиент запросил токен                                 |
+| `grant_type`     | *(кастомный)*     | Каким grant type получен токен                              |
+| `caller_context` | *(кастомный)*     | Кто инициировал запрос через service-a (менеджер, юзер и т.п.) |
 
 ### Signature (подпись)
 
@@ -109,7 +128,9 @@ RSA.verify(
 │  │  Client     │    │  - Выдаёт JWT токены          │                     │
 │  │             │    │  - Хранит RSA private key     │                     │
 │  │             │    │  - Верифицирует client secret │                     │
-│  │             │    │  - Обрабатывает Token Exchange │                     │
+│  │             │    │  - Обрабатывает Token Exchange │                    │
+│  │             │    │  - Вписывает caller_context   │                     │
+│  │             │    │    в claims нового токена     │                     │
 │  └─────────────┘    └──────────────────────────────┘                     │
 │                                                                           │
 │  ┌──────────────────────────────┐   ┌──────────────────────────────┐     │
@@ -119,8 +140,9 @@ RSA.verify(
 │  │  Роль: Resource Server       │   │  Роль: Resource Server        │     │
 │  │      + OAuth2 Client         │   │                               │     │
 │  │  - Принимает token1          │   │  - Принимает token2           │     │
-│  │  - Делает Token Exchange     │   │  - Верифицирует подпись       │     │
-│  │  - Вызывает service-b        │   │  - Проверяет scope            │     │
+│  │  - Генерирует caller_context │   │  - Верифицирует подпись       │     │
+│  │  - Делает Token Exchange     │   │  - Проверяет scope            │     │
+│  │  - Вызывает service-b        │   │  - Читает caller_context      │     │
 │  └──────────────────────────────┘   └──────────────────────────────┘     │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
@@ -308,6 +330,7 @@ HttpRequest
 │  2. OAuth2TokenCustomizer добавляет кастомные claims:        │
 │       .claim("client_id",  "client-app")                     │
 │       .claim("grant_type", "client_credentials")             │
+│       (caller_context НЕ добавляется — grant type не jwt-bearer)│
 │                                                              │
 │  3. NimbusJwtEncoder.encode(claims, jwkSource)               │
 │       → header = { alg: RS256, kid: "fa107927..." }          │
@@ -445,6 +468,7 @@ Content-Type: application/x-www-form-urlencoded
 grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer
 &assertion=eyJhbGciOiJSUzI1NiIsImtpZCI6ImZhMTA3OTI3In0...
 &scope=service-b.read
+&caller_context=someTest%3D2026-04-15T05%3A01%3A49.062088934
 ```
 
 `grant_type` URL-encoded:
@@ -454,6 +478,9 @@ urn:ietf:params:oauth:grant-type:jwt-bearer
 ```
 
 `assertion` — это целый token1 (весь JWT строкой).
+
+`caller_context` — произвольная строка от service-a, которая попадёт в JWT claim token2.
+В нашей демо-реализации это `"someTest=" + LocalDateTime.now()`.
 
 ### Цепочка обработки на identity-service
 
@@ -487,11 +514,13 @@ HttpRequest: POST /oauth2/token
 │  2. Берёт clientPrincipal из SecurityContext (service-a)     │
 │  3. Читает assertion = <token1>                              │
 │  4. Читает scope = "service-b.read" → Set{"service-b.read"} │
-│  5. Создаёт JwtBearerGrantAuthenticationToken:               │
+│  5. Читает caller_context = "someTest=2026-04-15T05:01:49..."│
+│  6. Создаёт JwtBearerGrantAuthenticationToken:               │
 │     {                                                        │
 │       assertion:       "<весь token1>",                      │
 │       clientPrincipal: OAuth2ClientAuthenticationToken,      │
-│       scopes:          ["service-b.read"]                    │
+│       scopes:          ["service-b.read"],                   │
+│       callerContext:   "someTest=2026-04-15T05:01:49..."     │
 │     }                                                        │
 └─────────────────────────────────────────────────────────────┘
     │
@@ -532,6 +561,7 @@ HttpRequest: POST /oauth2/token
 │  }                                                           │
 │                                                              │
 │  → Всё логируется в консоль с box-drawing символами          │
+│  → caller_context тоже логируется                            │
 │                                                              │
 │  ШАГ C: Определяем authorized scopes для нового токена       │
 │  ─────────────────────────────────────────────────────────  │
@@ -549,7 +579,7 @@ HttpRequest: POST /oauth2/token
 │    .authorizedScopes({"service-b.read"})                     │
 │    .tokenType(ACCESS_TOKEN)                                  │
 │    .authorizationGrantType("urn:ietf:...jwt-bearer")         │
-│    .authorizationGrant(jwtBearerAuth)                        │
+│    .authorizationGrant(jwtBearerAuth)   ← несёт callerContext│
 │    .build()                                                  │
 │                                                              │
 │  ШАГ E: Генерируем token2                                    │
@@ -567,8 +597,11 @@ HttpRequest: POST /oauth2/token
 │    scope: ["service-b.read"]                                 │
 │                                                              │
 │  OAuth2TokenCustomizer добавляет:                            │
-│    client_id:  "service-a"                                   │
-│    grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer" │
+│    client_id:      "service-a"                               │
+│    grant_type:     "urn:ietf:params:oauth:grant-type:jwt-bearer"│
+│    caller_context: "someTest=2026-04-15T05:01:49..."         │
+│    (читается из context.getAuthorizationGrant()              │
+│     → JwtBearerGrantAuthenticationToken.getCallerContext())  │
 │                                                              │
 │  NimbusJwtEncoder.encode() → подписываем тем же private key  │
 │  → token2 = header.payload.signature                         │
@@ -609,29 +642,18 @@ HEADER:
 
 PAYLOAD:
 {
-  "sub":        "service-a",                        ← НЕ client-app
-  "iss":        "http://identity-service:9000",
-  "aud":        ["service-a"],
-  "nbf":        1776203053,
-  "iat":        1776203053,
-  "exp":        1776206653,
-  "jti":        "57f3888e-9a9e-42eb-a68e-8296bb347995",   ← новый UUID
-  "scope":      ["service-b.read"],                 ← НЕ service-a.read
-  "client_id":  "service-a",                        ← НЕ client-app
-  "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer"  ← доказательство обмена
+  "sub":            "service-a",
+  "iss":            "http://identity-service:9000",
+  "aud":            ["service-a"],
+  "nbf":            1776203053,
+  "iat":            1776203053,
+  "exp":            1776206653,
+  "jti":            "57f3888e-9a9e-42eb-a68e-8296bb347995",
+  "scope":          ["service-b.read"],
+  "client_id":      "service-a",
+  "grant_type":     "urn:ietf:params:oauth:grant-type:jwt-bearer",
+  "caller_context": "someTest=2026-04-15T05:01:49.062088934"
 }
-```
-
-### Что service-a логирует после получения token2
-
-```
-║ SERVICE-A  ▶  ОБМЕНЯННЫЙ ТОКЕН (для service-b)
-║  decoded payload: {
-║    "sub":"service-a",
-║    "grant_type":"urn:ietf:params:oauth:grant-type:jwt-bearer",
-║    "scope":["service-b.read"],
-║    "client_id":"service-a"
-║  }
 ```
 
 ---
@@ -657,48 +679,143 @@ Authorization: Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6ImZhMTA3OTI3In0...(token2)
 5. exp > now ✓
 
 Результат JwtAuthenticationToken:
-  principal.getClaim("sub")        = "service-a"
-  principal.getClaim("client_id")  = "service-a"
-  principal.getClaim("grant_type") = "urn:ietf:params:oauth:grant-type:jwt-bearer"
-  principal.getClaim("scope")      = ["service-b.read"]
+  principal.getClaim("sub")            = "service-a"
+  principal.getClaim("client_id")      = "service-a"
+  principal.getClaim("grant_type")     = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+  principal.getClaim("scope")          = ["service-b.read"]
+  principal.getClaim("caller_context") = "someTest=2026-04-15T05:01:49.062088934"
   authorities = [SCOPE_service-b.read]
 ```
 
 Service-b видит в логах:
 ```
 ║ SERVICE-B  ▶  ПОЛУЧЕН ОБМЕНЯННЫЙ ТОКЕН (от service-a)
-║  sub         : service-a
-║  client_id   : service-a ← service-a выполнил обмен
-║  grant_type  : urn:ietf:params:oauth:grant-type:jwt-bearer ← это и есть Token Exchange
-║  scope       : [service-b.read] ← доступ только к service-b
+║  sub            : service-a
+║  client_id      : service-a  ← service-a выполнил обмен
+║  grant_type     : urn:ietf:params:oauth:grant-type:jwt-bearer ← Token Exchange
+║  scope          : [service-b.read] ← доступ только к service-b
+║  caller_context : someTest=2026-04-15T05:01:49.062088934 ← КТО сделал запрос
 ```
 
 ---
 
-## 8. Сравнение токенов
+## 8. caller_context — прокидывание контекста вызывающей стороны
+
+### Зачем это нужно
+
+В реальных системах через service-a могут работать десятки менеджеров или пользователей.
+Service-b получает token2, в котором видит только `sub: "service-a"` — то есть знает кто
+сделал технический вызов, но не знает **кто именно инициировал бизнес-запрос**.
+
+`caller_context` решает эту задачу: service-a вкладывает произвольный идентификатор
+в параметр запроса Token Exchange. Identity-service переносит его в JWT claim token2.
+Service-b читает claim и точно знает контекст исходного запроса.
+
+### Путь данных caller_context через всю систему
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│  ServiceAController.java                                             │
+│                                                                      │
+│  String callerContext = "someTest=" + LocalDateTime.now();           │
+│  body.add("caller_context", callerContext);                          │
+│                                                                      │
+│  → POST /oauth2/token                                                │
+│    &caller_context=someTest%3D2026-04-15T05%3A01%3A49               │
+└──────────────────────────────┬──────────────────────────────────────┘
+                               │ HTTP POST
+                               ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  JwtBearerGrantAuthenticationConverter.java                          │
+│                                                                      │
+│  String callerContext = request.getParameter("caller_context");      │
+│  return new JwtBearerGrantAuthenticationToken(                       │
+│      assertion, clientPrincipal, scopes, callerContext);             │
+└──────────────────────────────┬──────────────────────────────────────┘
+                               │ Authentication token object
+                               ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  JwtBearerGrantAuthenticationToken.java                              │
+│                                                                      │
+│  private final String callerContext;   ← хранится в токене           │
+│  public String getCallerContext() { return callerContext; }          │
+│                                                                      │
+│  Токен передаётся в JwtBearerGrantAuthenticationProvider,            │
+│  затем устанавливается как authorizationGrant в TokenContext          │
+└──────────────────────────────┬──────────────────────────────────────┘
+                               │ authorizationGrant в TokenContext
+                               ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  AuthorizationServerConfig.jwtCustomizer                             │
+│                                                                      │
+│  // JwtGenerator передаёт authorizationGrant в JwtEncodingContext   │
+│  if (context.getAuthorizationGrant()                                 │
+│      instanceof JwtBearerGrantAuthenticationToken t) {               │
+│      String cc = t.getCallerContext();                               │
+│      if (cc != null) context.getClaims().claim("caller_context", cc);│
+│  }                                                                   │
+└──────────────────────────────┬──────────────────────────────────────┘
+                               │ JWT claim в token2
+                               ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  ServiceBController.java                                             │
+│                                                                      │
+│  jwt.getClaimAsString("caller_context")                              │
+│  → "someTest=2026-04-15T05:01:49.062088934"                         │
+│                                                                      │
+│  Логируется и возвращается в HTTP ответе                             │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+### Почему context.get("callerContext") не работает
+
+Spring Authorization Server's `JwtGenerator` строит `JwtEncodingContext` из `DefaultOAuth2TokenContext`,
+но **не копирует кастомные атрибуты**, добавленные через `.put(key, value)`.
+
+Правильный подход — читать из `authorizationGrant`, который является полным объектом
+`JwtBearerGrantAuthenticationToken` и доступен через `context.getAuthorizationGrant()`.
+
+### Примеры использования в production
+
+```
+"caller_context": "manager_id=42"
+"caller_context": "user=john.doe@company.com"
+"caller_context": "correlation_id=550e8400-e29b-41d4-a716"
+"caller_context": "session_id=abc123|user=jane|tenant=acme"
+```
+
+В реальной системе service-b может:
+- Логировать кто именно сделал запрос для аудита
+- Фильтровать данные по `manager_id` — возвращать только записи этого менеджера
+- Передавать `correlation_id` дальше по цепочке микросервисов для трассировки
+
+---
+
+## 9. Сравнение токенов
 
 ```
                         TOKEN 1                    TOKEN 2
                         (client_credentials)       (jwt-bearer exchange)
-                    ┌──────────────────────────────────────────────────────┐
-sub                 │ "client-app"            │ "service-a"                │
-client_id           │ "client-app"            │ "service-a"                │
-grant_type          │ "client_credentials"    │ "urn:ietf:...jwt-bearer"   │
-scope               │ ["service-a.read"]      │ ["service-b.read"]         │
-aud                 │ ["client-app"]          │ ["service-a"]              │
-iss                 │ "http://identity-..."   │ "http://identity-..."      │
-jti                 │ "661d4cd3-..."          │ "57f3888e-..." (новый!)    │
-kid (в header)      │ "fa107927-..."          │ "fa107927-..." (тот же!)   │
-Подпись             │ RSA private key         │ тот же RSA private key     │
-                    └──────────────────────────────────────────────────────┘
+                    ┌──────────────────────────────────────────────────────────────────┐
+sub                 │ "client-app"            │ "service-a"                            │
+client_id           │ "client-app"            │ "service-a"                            │
+grant_type          │ "client_credentials"    │ "urn:ietf:...jwt-bearer"               │
+scope               │ ["service-a.read"]      │ ["service-b.read"]                     │
+caller_context      │ (отсутствует)           │ "someTest=2026-04-15T05:01:49..."      │
+aud                 │ ["client-app"]          │ ["service-a"]                          │
+iss                 │ "http://identity-..."   │ "http://identity-..."                  │
+jti                 │ "661d4cd3-..."          │ "57f3888e-..." (новый!)                │
+kid (в header)      │ "fa107927-..."          │ "fa107927-..." (тот же!)               │
+Подпись             │ RSA private key         │ тот же RSA private key                 │
+                    └──────────────────────────────────────────────────────────────────┘
 ```
 
 **Ключевой момент**: оба токена подписаны одним private key и верифицируются одним public key.
-Разница — только в claims (кто владелец, какой scope, какой grant type).
+Разница — только в claims (кто владелец, какой scope, какой grant type, есть ли caller_context).
 
 ---
 
-## 9. Что происходит при ошибках
+## 10. Что происходит при ошибках
 
 ### Ошибка 1 — неверный client_secret при получении token1
 
@@ -775,18 +892,37 @@ authorizedScopes = requestedScopes ∩ allowedScopes
 в зависимости от конфигурации)
 ```
 
+### Ошибка 6 — caller_context не передан
+
+```
+caller_context = null (параметр отсутствует в запросе)
+
+JwtBearerGrantAuthenticationConverter:
+  callerContext = request.getParameter("caller_context") → null
+
+AuthorizationServerConfig.jwtCustomizer:
+  callerContext != null && !callerContext.isBlank() → false
+  → claim "caller_context" НЕ добавляется в token2
+
+ServiceBController:
+  jwt.getClaimAsString("caller_context") → null → "null" в ответе
+```
+
+Это не ошибка — caller_context опциональный параметр.
+В production можно сделать его обязательным добавив проверку в конвертере.
+
 ---
 
-## 10. Почему это безопасно
+## 11. Почему это безопасно
 
-### 10.1 Криптографическая защита
+### 11.1 Криптографическая защита
 ```
 Private key НИКОГДА не покидает identity-service.
 Подделать токен без private key = решить задачу факторизации RSA-2048
 (вычислительно неосуществимо при современных технологиях).
 ```
 
-### 10.2 Изоляция scope
+### 11.2 Изоляция scope
 ```
 token1 (service-a.read) → принимается только service-a
 token2 (service-b.read) → принимается только service-b
@@ -795,21 +931,21 @@ token2 (service-b.read) → принимается только service-b
 Даже если перехватит token2 — он не попадёт в service-a.
 ```
 
-### 10.3 Аутентификация клиента при обмене
+### 11.3 Аутентификация клиента при обмене
 ```
 Для Token Exchange service-a ДОЛЖЕН предъявить свой client_secret.
 Любой, кто перехватил token1, не сможет сделать обмен от имени service-a
 без знания "service-a-secret".
 ```
 
-### 10.4 Короткий TTL
+### 11.4 Короткий TTL
 ```
 Оба токена живут 1 час (настраивается в TokenSettings).
 В production обычно 5-15 минут для access token.
 Утёкший токен сам устаревает.
 ```
 
-### 10.5 jti — защита от replay-атак
+### 11.5 jti — защита от replay-атак
 ```
 Каждый токен имеет уникальный jti (UUID).
 В production: при использовании токена jti помечается как "использованный"
@@ -817,16 +953,20 @@ token2 (service-b.read) → принимается только service-b
 (В нашей демо-реализации этого нет, но архитектура это позволяет.)
 ```
 
-### 10.6 Трассируемость
+### 11.6 Трассируемость через caller_context
 ```
-token2 выдан с principalName="client-app" (sub из assertion).
-В аудит-логах identity-service всегда видно:
-  "service-a сделал обмен токена client-app для получения доступа к service-b"
+token2 содержит:
+  sub:            "service-a"   ← кто технически вызвал
+  caller_context: "manager_id=42"  ← кто бизнес-инициировал
+
+В аудит-логах всегда видно полную цепочку:
+  "client-app получил token1 → service-a сделал обмен →
+   менеджер #42 через service-a запросил данные из service-b"
 ```
 
 ---
 
-## 11. Полная схема компонентов Spring
+## 12. Полная схема компонентов Spring
 
 ```
 IDENTITY-SERVICE
@@ -840,6 +980,7 @@ SecurityFilterChain (@Order(1)) — Authorization Server endpoints
   │    └─ DelegatingAuthenticationConverter
   │         ├─ ClientCredentialsAuthenticationConverter (стандартный)
   │         └─ JwtBearerGrantAuthenticationConverter    (наш кастомный)
+  │              └─ читает: assertion, scope, caller_context
   │
   └─ ProviderManager (AuthenticationManager)
        ├─ ClientCredentialsAuthenticationProvider (стандартный)
@@ -848,7 +989,9 @@ SecurityFilterChain (@Order(1)) — Authorization Server endpoints
             ├─ OAuth2TokenGenerator
             │    └─ JwtGenerator
             │         └─ NimbusJwtEncoder (RSA private key)
-            │              └─ OAuth2TokenCustomizer (добавляет client_id, grant_type)
+            │              └─ OAuth2TokenCustomizer
+            │                   добавляет: client_id, grant_type,
+            │                   caller_context (из authorizationGrant)
             └─ OAuth2AuthorizationService (InMemory)
 
 JWKSource (ImmutableJWKSet)
@@ -876,7 +1019,8 @@ ServiceAController
   ├─ @Value("${token-exchange.client-secret}") = "service-a-secret"
   ├─ @Value("${token-exchange.scope}")         = "service-b.read"
   ├─ @Value("${identity-service.token-uri}")   = "http://identity-service:9000/oauth2/token"
-  └─ RestTemplate → POST /oauth2/token (Token Exchange)
+  ├─ Генерирует: caller_context = "someTest=" + LocalDateTime.now()
+  └─ RestTemplate → POST /oauth2/token (Token Exchange + caller_context)
 
 ─────────────────────────────────────────────────────────────────
 SERVICE-B
@@ -889,7 +1033,8 @@ SecurityFilterChain
                  └─ RSAPublicKey (для верификации)
 
 ServiceBController
-  └─ Логирует все claims из полученного token2
+  ├─ Логирует все claims из token2 включая caller_context
+  └─ Возвращает caller_context в HTTP ответе
 ```
 
 ---
@@ -897,41 +1042,47 @@ ServiceBController
 ## Итоговая последовательность всех HTTP запросов
 
 ```
-client-app                identity-service            service-a            service-b
-    │                           │                         │                    │
-    │  POST /oauth2/token        │                         │                    │
-    │  grant_type=client_cred.  │                         │                    │
-    │  Basic client-app:...     │                         │                    │
-    │ ─────────────────────────►│                         │                    │
-    │                           │  BCrypt verify ✓        │                    │
-    │                           │  Sign JWT (token1)      │                    │
-    │  200 OK { token1 }        │                         │                    │
-    │ ◄─────────────────────────│                         │                    │
-    │                           │                         │                    │
-    │  GET /api/hello            │                         │                    │
-    │  Bearer token1            │                         │                    │
-    │ ───────────────────────────────────────────────────►│                    │
-    │                           │                         │ Verify token1      │
-    │                           │                         │ (RSA + claims) ✓   │
-    │                           │                         │                    │
-    │                           │  POST /oauth2/token     │                    │
-    │                           │  grant_type=jwt-bearer  │                    │
-    │                           │  assertion=token1       │                    │
-    │                           │  Basic service-a:...    │                    │
-    │                           │◄────────────────────────│                    │
-    │                           │  BCrypt verify ✓        │                    │
-    │                           │  Validate assertion ✓   │                    │
-    │                           │  Sign JWT (token2)      │                    │
-    │                           │  200 OK { token2 }      │                    │
-    │                           │─────────────────────────►                    │
-    │                           │                         │                    │
-    │                           │                         │  GET /api/data     │
-    │                           │                         │  Bearer token2     │
-    │                           │                         │ ───────────────────►
-    │                           │                         │                    │ Verify token2
-    │                           │                         │                    │ (RSA + claims) ✓
-    │                           │                         │  200 OK { data }   │
-    │                           │                         │ ◄───────────────────
-    │  200 OK { combined }      │                         │                    │
-    │ ◄───────────────────────────────────────────────────│                    │
+client-app           identity-service           service-a              service-b
+    │                       │                       │                      │
+    │  POST /oauth2/token    │                       │                      │
+    │  grant_type=client_cred│                       │                      │
+    │  Basic client-app:...  │                       │                      │
+    │ ──────────────────────►│                       │                      │
+    │                        │  BCrypt verify ✓      │                      │
+    │                        │  Sign JWT (token1)    │                      │
+    │  200 OK { token1 }     │  (без caller_context) │                      │
+    │ ◄──────────────────────│                       │                      │
+    │                        │                       │                      │
+    │  GET /api/hello         │                       │                      │
+    │  Bearer token1         │                       │                      │
+    │ ───────────────────────────────────────────────►│                      │
+    │                        │                       │ Verify token1        │
+    │                        │                       │ (RSA + claims) ✓    │
+    │                        │                       │                      │
+    │                        │  POST /oauth2/token   │                      │
+    │                        │  grant_type=jwt-bearer│                      │
+    │                        │  assertion=token1     │                      │
+    │                        │  caller_context=      │                      │
+    │                        │    "someTest=now()"   │                      │
+    │                        │  Basic service-a:...  │                      │
+    │                        │◄──────────────────────│                      │
+    │                        │  BCrypt verify ✓      │                      │
+    │                        │  Validate assertion ✓ │                      │
+    │                        │  Add caller_context   │                      │
+    │                        │    claim to token2    │                      │
+    │                        │  Sign JWT (token2)    │                      │
+    │                        │  200 OK { token2 }    │                      │
+    │                        │───────────────────────►                      │
+    │                        │                       │                      │
+    │                        │                       │  GET /api/data       │
+    │                        │                       │  Bearer token2       │
+    │                        │                       │ ─────────────────────►
+    │                        │                       │                      │ Verify token2
+    │                        │                       │                      │ Read caller_context
+    │                        │                       │                      │ "someTest=now()" ✓
+    │                        │                       │  200 OK { data +     │
+    │                        │                       │    caller_context }  │
+    │                        │                       │ ◄─────────────────────
+    │  200 OK { combined }   │                       │                      │
+    │ ◄───────────────────────────────────────────────│                      │
 ```
